@@ -3,15 +3,19 @@
  * both the scroll-driven cinematic (auto start when the book opens / stop at the
  * throne) and the manual Sound toggle drive the same track without fighting.
  *
- * Browser autoplay needs a user gesture, so we "unlock" the element on the first
- * interaction (a muted play/pause) — after that, scroll-triggered play() works.
+ * Autoplay policy blocks an *unmuted* play() until the user performs a gesture —
+ * and scrolling with a wheel/trackpad does NOT count as a gesture. So we start a
+ * MUTED loop immediately on load (muted autoplay is always allowed) and simply
+ * unmute + fade in the instant the book opens. No click required.
  */
 
 type Listener = (playing: boolean) => void;
 
+const TARGET_VOL = 0.55;
+
 let audio: HTMLAudioElement | null = null;
 let fadeRaf = 0;
-let playing = false;
+let playing = false; // audible (unmuted + fading/at volume)
 let userDisabled = false;
 const listeners = new Set<Listener>();
 
@@ -27,27 +31,27 @@ const ensure = (): HTMLAudioElement | null => {
   const a = new Audio("/audio/ambient.mp3");
   a.loop = true;
   a.preload = "auto";
+  a.muted = true;
   a.volume = 0;
   a.hidden = true;
   document.body.appendChild(a);
   audio = a;
 
-  const unlock = () => {
-    a.play()
-      .then(() => {
-        if (!playing) {
-          a.pause();
-          a.currentTime = 0;
-        }
-      })
-      .catch(() => {});
-    window.removeEventListener("pointerdown", unlock);
-    window.removeEventListener("keydown", unlock);
-    window.removeEventListener("touchstart", unlock);
+  // Muted autoplay is allowed without a gesture — keep a silent loop running so
+  // we can unmute the instant the book opens.
+  a.play().catch(() => {});
+
+  // If even muted autoplay was blocked, kick it off on the first interaction.
+  // play() on muted media is allowed in any of these handlers (incl. wheel).
+  const kick = () => {
+    if (a.paused) a.play().catch(() => {});
+    ["pointerdown", "keydown", "touchstart", "wheel"].forEach((e) =>
+      window.removeEventListener(e, kick)
+    );
   };
-  window.addEventListener("pointerdown", unlock, { once: true });
-  window.addEventListener("keydown", unlock, { once: true });
-  window.addEventListener("touchstart", unlock, { once: true });
+  ["pointerdown", "keydown", "touchstart", "wheel"].forEach((e) =>
+    window.addEventListener(e, kick, { once: true, passive: true })
+  );
 
   return a;
 };
@@ -64,26 +68,11 @@ const fadeTo = (target: number, ms: number) => {
     if (t < 1) {
       fadeRaf = requestAnimationFrame(step);
     } else if (target === 0) {
-      a.pause();
+      // Re-mute but keep the loop alive so the next start is gesture-free.
+      a.muted = true;
     }
   };
   fadeRaf = requestAnimationFrame(step);
-};
-
-let armed = false;
-const armRetry = (vol: number) => {
-  if (armed) return;
-  armed = true;
-  const retry = () => {
-    armed = false;
-    window.removeEventListener("pointerdown", retry);
-    window.removeEventListener("keydown", retry);
-    window.removeEventListener("touchstart", retry);
-    void ambient.start(vol);
-  };
-  window.addEventListener("pointerdown", retry, { once: true });
-  window.addEventListener("keydown", retry, { once: true });
-  window.addEventListener("touchstart", retry, { once: true });
 };
 
 export const ambient = {
@@ -96,21 +85,32 @@ export const ambient = {
     };
   },
 
-  /** Auto/scroll start. Respects a manual "off" until the user re-enables. */
-  async start(vol = 0.55) {
+  /** Auto/scroll start (book opens). Respects a manual "off". */
+  async start(vol = TARGET_VOL) {
     const a = ensure();
     if (!a || userDisabled) return;
+    a.muted = false;
+    // Begin the theme from the top so it "starts with the book" rather than
+    // joining the muted loop wherever it happens to be.
     try {
-      await a.play();
+      a.currentTime = 0;
     } catch {
-      armRetry(vol);
-      return;
+      /* ignore seek errors before metadata */
+    }
+    if (a.paused) {
+      // muted loop never got going — try once (works if a gesture has happened)
+      try {
+        await a.play();
+      } catch {
+        a.muted = true;
+        return;
+      }
     }
     setPlaying(true);
     fadeTo(vol, 1400);
   },
 
-  /** Auto/scroll stop (does not flip the manual preference). */
+  /** Auto/scroll stop (throne reached). Mutes but keeps the loop alive. */
   stop() {
     if (!ensure()) return;
     setPlaying(false);
