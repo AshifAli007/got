@@ -1,0 +1,47 @@
+{
+  "theme": "Game of Thrones",
+  "pageBackground": "#07080a",
+  "note": "Site ships with procedural heraldry so it runs with zero downloads. To upgrade to real visuals, source the assets below into got/public/assets and set image/reveal fields in src/data/houses.ts. Personal/portfolio use only - Game of Thrones is an HBO trademark.",
+  "assets": [
+    {
+      "id": "hero-bg",
+      "type": "image",
+      "usage": "hero atmosphere behind the sigil",
+      "pattern": "parallax-layers",
+      "specs": { "minWidth": 1920, "minHeight": 1080, "format": "jpg" },
+      "source": "web",
+      "searchQuery": "Game of Thrones iron throne dark cinematic wallpaper 4k",
+      "status": "todo"
+    },
+    {
+      "id": "stark-sigil",
+      "type": "transparent-png",
+      "usage": "house card hover-reveal foreground",
+      "pattern": "hover-image-reveal",
+      "specs": { "minWidth": 800, "transparent": true, "format": "png" },
+      "source": "web",
+      "searchQuery": "House Stark direwolf sigil transparent png",
+      "status": "todo"
+    },
+    {
+      "id": "stark-banner",
+      "type": "image",
+      "usage": "house card reveal background banner",
+      "pattern": "hover-image-reveal",
+      "specs": { "minWidth": 800, "format": "jpg" },
+      "source": "web",
+      "searchQuery": "House Stark banner grey direwolf",
+      "status": "todo"
+    },
+    {
+      "id": "iron-throne-mask",
+      "type": "mask",
+      "usage": "scroll particle morph target (Iron Throne)",
+      "pattern": "scroll-particle-morph",
+      "specs": { "format": "png", "highContrast": "white shape on black" },
+      "source": "derive",
+      "note": "Demo derives the throne silhouette procedurally on a canvas; no file required. Swap in a real Iron Throne silhouette PNG for more detail.",
+      "status": "done"
+    }
+  ]
+}
